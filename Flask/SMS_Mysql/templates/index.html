@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Student Management System</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+</head>
+<body>
+<nav>
+  <h1>Student Portal</h1>
+  <a href="#home"><i data-lucide="house"></i>Home</a>
+  <a href="#dashboard"><i data-lucide="layout-dashboard"></i>Dashboard</a>
+  <a href="#students"><i data-lucide="users"></i>Students</a>
+  <a href="#add"><i data-lucide="user-plus"></i>Add student</a>
+</nav>
+
+<main>
+  <section id="home">
+    <div class="hero">
+      <i data-lucide="graduation-cap"></i>
+      <h2>Student Management System</h2>
+      <p>A web application to store and manage student records easily.</p>
+      <div class="hero-buttons">
+        <a class="btn primary" href="#dashboard"><i data-lucide="arrow-right"></i>Get started</a>
+        <a class="btn" href="#add"><i data-lucide="user-plus"></i>Add student</a>
+      </div>
+    </div>
+    <div class="about">
+      <div class="panel">
+        <h3>About the project</h3>
+        <p>The Student Management System replaces manual record keeping with a simple web portal. Users can add, view, search, update and delete student details, which are stored in a MySQL database.</p>
+      </div>
+      <div class="panel">
+        <h3>Objectives</h3>
+        <ul>
+          <li>Keep all student records in one place</li>
+          <li>Reduce paperwork and manual errors</li>
+          <li>Find and update information quickly</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>Features</h3>
+        <ul>
+          <li>Add, view, edit and delete students</li>
+          <li>Search by name, email or course</li>
+          <li>Dashboard with total students, average marks and courses</li>
+          <li>Input validation and delete confirmation</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>Technologies used</h3>
+        <ul>
+          <li>Frontend: HTML, CSS, JavaScript and Lucide icons</li>
+          <li>Backend: Python FastAPI</li>
+          <li>Database: MySQL with SQLAlchemy</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+  <section id="dashboard">
+    <h2>Dashboard</h2>
+    <div class="stats">
+      <div class="panel">Total students<b id="total">0</b></div>
+      <div class="panel">Average marks<b id="average">0</b></div>
+      <div class="panel">Courses<b id="courses">0</b></div>
+    </div>
+  </section>
+
+  <section id="students">
+    <h2>Students</h2>
+    <input id="search" type="search" placeholder="Search by name, email or course" aria-label="Search students">
+    <div class="panel scroll">
+      <table>
+        <thead><tr><th>ID</th><th>First name</th><th>Last name</th><th>Email</th><th>Phone</th><th>Age</th><th>Course</th><th>Marks</th><th>Actions</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="add">
+    <h2 id="formTitle">Add student</h2>
+    <form id="form" class="panel">
+      <label>ID<input name="id" type="number" min="1" required></label>
+      <label>First name<input name="first_name" maxlength="50" required></label>
+      <label>Last name<input name="last_name" maxlength="50" required></label>
+      <label>Email<input name="email" type="email" required></label>
+      <label>Phone number<input name="phone_number" pattern="\+?[0-9]{10,14}" title="10 to 14 digits, optional +" required></label>
+      <label>Age<input name="age" type="number" min="1" max="120" required></label>
+      <label>Course<input name="course" maxlength="100" required></label>
+      <label>Marks<input name="marks" type="number" min="0" max="100" step="0.01" required></label>
+      <div class="actions">
+        <button class="primary"><i data-lucide="save"></i>Save student</button>
+        <a class="btn" href="#students">Cancel</a>
+      </div>
+    </form>
+  </section>
+</main>
+
+<dialog id="confirm">
+  <p id="confirmText"></p>
+  <form method="dialog" style="display:flex;gap:10px;justify-content:flex-end">
+    <button value="no">Cancel</button>
+    <button value="yes" class="danger">Delete</button>
+  </form>
+</dialog>
+<div id="toast" role="status" hidden></div>
+
+<script>
+const API = "http://127.0.0.1:8000/students";
+const $ = (id) => document.getElementById(id);
+const form = $("form");
+const fields = ["id", "first_name", "last_name", "email", "phone_number", "age", "course", "marks"];
+let students = [];
+let editId = null;
+let timer;
+
+const icons = () => window.lucide && lucide.createIcons();
+
+function toast(message, isError = false) {
+  $("toast").textContent = message;
+  $("toast").className = isError ? "error" : "";
+  $("toast").hidden = false;
+  clearTimeout(timer);
+  timer = setTimeout(() => ($("toast").hidden = true), 3500);
+}
+
+async function request(url, options) {
+  const res = await fetch(url, options).catch(() => {
+    throw new Error("Cannot reach the server. Check that FastAPI is running on port 8000.");
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const d = data.detail;
+    throw new Error(Array.isArray(d) ? d.map((e) => e.loc.at(-1) + ": " + e.msg).join(", ") : d || "Request failed");
+  }
+  return data;
+}
+
+async function load() {
+  try {
+    students = (await request(API)).data;
+    render();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+function button(icon, label, className, onClick) {
+  const b = document.createElement("button");
+  b.className = "icon " + className;
+  b.title = label;
+  b.setAttribute("aria-label", label);
+  b.innerHTML = `<i data-lucide="${icon}"></i>`;
+  b.onclick = onClick;
+  return b;
+}
+
+function render() {
+  $("total").textContent = students.length;
+  $("average").textContent = students.length
+    ? (students.reduce((sum, s) => sum + s.marks, 0) / students.length).toFixed(1) : 0;
+  $("courses").textContent = new Set(students.map((s) => s.course.toLowerCase())).size;
+
+  const q = $("search").value.toLowerCase();
+  const list = students.filter((s) =>
+    `${s.first_name} ${s.last_name} ${s.email} ${s.course}`.toLowerCase().includes(q));
+  $("rows").replaceChildren();
+
+  for (const s of list) {
+    const tr = $("rows").insertRow();
+    fields.forEach((f) => (tr.insertCell().textContent = s[f]));
+    tr.insertCell().append(
+      button("pencil", "Edit", "", () => startEdit(s)), " ",
+      button("trash-2", "Delete", "del", () => askDelete(s))
+    );
+  }
+  if (!list.length) {
+    const td = $("rows").insertRow().insertCell();
+    td.colSpan = 9;
+    td.textContent = "No students found. Use Add student to create one.";
+  }
+  icons();
+}
+
+function startEdit(s) {
+  editId = s.id;
+  fields.forEach((f) => (form.elements[f].value = s[f]));
+  location.hash = "add";
+}
+
+function askDelete(s) {
+  $("confirmText").textContent = `Delete ${s.first_name} ${s.last_name}? This cannot be undone.`;
+  const dialog = $("confirm");
+  dialog.returnValue = "";
+  dialog.onclose = async () => {
+    if (dialog.returnValue !== "yes") return;
+    try {
+      await request(`${API}/${s.id}`, { method: "DELETE" });
+      toast("Student deleted");
+      load();
+    } catch (e) {
+      toast(e.message, true);
+    }
+  };
+  dialog.showModal();
+}
+
+form.onsubmit = async (event) => {
+  event.preventDefault();
+  const body = Object.fromEntries(new FormData(form));
+  body.id = editId ?? Number(body.id);
+  body.age = Number(body.age);
+  body.marks = Number(body.marks);
+  try {
+    await request(editId === null ? API : `${API}/${editId}`, {
+      method: editId === null ? "POST" : "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    toast(editId === null ? "Student added" : "Student updated");
+    location.hash = "students";
+    load();
+  } catch (e) {
+    toast(e.message, true);
+  }
+};
+
+function route() {
+  const page = location.hash.slice(1) || "home";
+  document.querySelectorAll("section").forEach((s) => (s.hidden = s.id !== page));
+  document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("active", a.hash === "#" + page));
+  if (page !== "add") {
+    editId = null;
+    form.reset();
+  }
+  form.elements.id.disabled = editId !== null;
+  $("formTitle").textContent = editId === null ? "Add student" : "Edit student";
+}
+
+// Start the app
+$("search").oninput = render;
+window.onhashchange = route;
+icons();
+route();
+load();
+</script>
+</body>
+</html>

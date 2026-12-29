@@ -1,0 +1,111 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Management System</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+    <header>
+        <h1>Student Management System</h1>
+        <p>Flask + FastAPI Application</p>
+    </header>
+
+    <div class="container">
+
+        <div class="card">
+            <h2>Student Details</h2>
+
+            <form id="studentForm">
+
+                <label>Student ID</label>
+                <input type="number" id="id"
+                       placeholder="Enter ID" required>
+
+                <label>Student Name</label>
+                <input type="text" id="name"
+                       placeholder="Enter Name" required>
+
+                <label>Age</label>
+                <input type="number" id="age"
+                       placeholder="Enter Age" required>
+
+                <label>Course</label>
+                <input type="text" id="course"
+                       placeholder="Enter Course" required>
+
+                <label>Marks</label>
+                <input type="number" id="marks"
+                       placeholder="Enter Marks" required>
+
+                <button type="submit" class="add">
+                    Add Student
+                </button>
+
+                <button type="button" class="update"
+                        onclick="updateStudent()">
+                    Update Student
+                </button>
+
+                <button type="reset" class="clear">
+                    Clear
+                </button>
+
+            </form>
+
+            <p id="message"></p>
+        </div>
+
+        <div class="card">
+            <h2>Search Student</h2>
+
+            <input type="number" id="searchId"
+                   placeholder="Enter Student ID">
+
+            <button onclick="searchStudent()">
+                Search
+            </button>
+
+            <button onclick="getStudents()">
+                View All Students
+            </button>
+        </div>
+
+        <div class="card">
+            <h2>Student Records</h2>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Name</th>
+                            <th>Age</th>
+                            <th>Course</th>
+                            <th>Marks</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="studentTable"></tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <footer>
+        Student Management System | Flask & FastAPI
+    </footer>
+
+    <script src="{{ url_for('static', filename='script.js') }}">
+    </script>
+
+</body>
+</html>
